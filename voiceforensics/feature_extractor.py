@@ -10,8 +10,11 @@ def extract_features(audio_path: str) -> Optional[np.ndarray]:
     """Return 46-dim float32 feature vector, or None on failure."""
     try:
         import librosa
-        y, sr = librosa.load(audio_path, sr=22050, duration=3.0)
-        if len(y) < sr // 4:
+        y, sr = librosa.load(audio_path, sr=22050, duration=3.0, mono=True)
+        # mono=True handles stereo automatically; still guard for edge cases
+        if y.ndim == 2:
+            y = y.mean(axis=0)
+        if len(y) == 0 or len(y) < sr // 4:
             return None
 
         mel = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=40)
@@ -29,7 +32,9 @@ def extract_features(audio_path: str) -> Optional[np.ndarray]:
         except Exception:
             f0_mean, f0_std = 0.0, 0.0
 
-        return np.concatenate([mel_mean, [centroid, bandwidth, zcr, rms, f0_mean, f0_std]]).astype(np.float32)
+        features = np.concatenate([mel_mean, [centroid, bandwidth, zcr, rms, f0_mean, f0_std]]).astype(np.float32)
+        features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+        return features
     except Exception:
         return None
 
@@ -38,6 +43,11 @@ def extract_features_from_array(y: np.ndarray, sr: int = 22050) -> Optional[np.n
     """Extract from an audio array already in memory."""
     try:
         import librosa
+        # Ensure mono
+        if y.ndim == 2:
+            y = y.mean(axis=0)
+        if len(y) == 0:
+            return None
         mel = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=40)
         mel_mean = mel.mean(axis=1)
         centroid = librosa.feature.spectral_centroid(y=y, sr=sr).mean()
@@ -52,6 +62,8 @@ def extract_features_from_array(y: np.ndarray, sr: int = 22050) -> Optional[np.n
             f0_std = float(f0_valid.std()) if len(f0_valid) else 0.0
         except Exception:
             pass
-        return np.concatenate([mel_mean, [centroid, bandwidth, zcr, rms, f0_mean, f0_std]]).astype(np.float32)
+        features = np.concatenate([mel_mean, [centroid, bandwidth, zcr, rms, f0_mean, f0_std]]).astype(np.float32)
+        features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+        return features
     except Exception:
         return None

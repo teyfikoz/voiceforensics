@@ -19,15 +19,16 @@ class VoiceForensics:
 
             features = extract_features(audio_path)
             if features is not None:
-                emotion_result = predict_emotion(features)
+                emotion_result = predict_emotion(features) or {}
                 rule = rule_analyze(audio_path)
+                emotion_val = emotion_result.get("emotion") or "unknown"
                 return {
-                    "emotion": emotion_result.get("emotion", "unknown"),
-                    "emotion_confidence": emotion_result.get("confidence", 0.0),
+                    "emotion": str(emotion_val),
+                    "emotion_confidence": float(emotion_result.get("confidence", 0.0)),
                     "all_emotion_scores": emotion_result.get("all_scores", {}),
                     "is_deepfake": rule.is_deepfake,
-                    "deepfake_confidence": rule.deepfake_confidence,
-                    "anomaly_score": rule.anomaly_score,
+                    "deepfake_confidence": float(rule.deepfake_confidence),
+                    "anomaly_score": float(rule.anomaly_score),
                     "warnings": rule.warnings,
                     "source": "onnx+rule",
                 }
@@ -35,7 +36,16 @@ class VoiceForensics:
             pass
 
         result = rule_analyze(audio_path)
-        return result.to_dict()
+        d = result.to_dict()
+        # Guarantee emotion is always a str
+        raw_emotion = d.get("emotion")
+        if isinstance(raw_emotion, dict):
+            d["emotion"] = str(raw_emotion.get("emotion", "unknown"))
+        elif raw_emotion is None:
+            d["emotion"] = "unknown"
+        else:
+            d["emotion"] = str(raw_emotion)
+        return d
 
     def classify_emotion(self, audio_path: str) -> str:
         result = self.analyze(audio_path)

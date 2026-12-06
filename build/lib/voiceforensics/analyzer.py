@@ -2,28 +2,32 @@
 import pathlib
 import struct
 import math
+import wave as _wave
 from .schemas import EmotionResult, ForensicsResult, EMOTIONS
 
 
 def _read_wav_samples(path: str):
-    """Minimal WAV reader — returns (samples_float, sample_rate) or (None, None)."""
+    """Robust WAV reader using stdlib wave — handles LIST/JUNK chunks correctly."""
     try:
-        with open(path, "rb") as f:
-            header = f.read(44)
-        riff, size, wave = header[:4], header[4:8], header[8:12]
-        if riff != b"RIFF" or wave != b"WAVE":
-            return None, None
-        sample_rate = struct.unpack_from("<I", header, 24)[0]
-        bits = struct.unpack_from("<H", header, 34)[0]
-        with open(path, "rb") as f:
-            f.seek(44)
-            raw = f.read()
-        if bits == 16:
+        with _wave.open(path, 'rb') as wf:
+            n_channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            framerate = wf.getframerate()
+            n_frames = wf.getnframes()
+            raw = wf.readframes(n_frames)
+        if sampwidth == 2:
             n = len(raw) // 2
-            samples = [struct.unpack_from("<h", raw, i * 2)[0] / 32768.0 for i in range(min(n, 22050 * 3))]
+            limit = min(n, 22050 * 3)
+            all_samples = [struct.unpack_from("<h", raw, i * 2)[0] / 32768.0 for i in range(limit)]
+            # Mix to mono if stereo
+            if n_channels == 2:
+                samples = [(all_samples[i] + all_samples[i + 1]) / 2.0
+                           for i in range(0, len(all_samples) - 1, 2)]
+            else:
+                samples = all_samples
         else:
             samples = None
-        return samples, sample_rate
+        return samples, framerate
     except Exception:
         return None, None
 

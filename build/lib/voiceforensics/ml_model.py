@@ -64,9 +64,9 @@ def predict_emotion(features) -> dict:
             all_scores = {emotion: confidence}
 
         return {
-            "emotion": emotion,
-            "confidence": confidence,
-            "all_scores": all_scores,
+            "emotion": str(emotion),
+            "confidence": float(confidence),
+            "all_scores": {k: float(v) for k, v in all_scores.items()},
             "source": "onnx",
         }
     except Exception:
