@@ -6,11 +6,16 @@ import numpy as np
 from typing import Optional
 
 
-def extract_features(audio_path: str) -> Optional[np.ndarray]:
-    """Return 46-dim float32 feature vector, or None on failure."""
+def extract_features(audio_path) -> Optional[np.ndarray]:
+    """Return 46-dim float32 feature vector, or None on failure.
+
+    Accepts a file path (str/Path) or a pre-loaded numpy ndarray (assumed sr=22050).
+    """
+    if isinstance(audio_path, np.ndarray):
+        return extract_features_from_array(audio_path, sr=22050)
     try:
         import librosa
-        y, sr = librosa.load(audio_path, sr=22050, duration=3.0, mono=True)
+        y, sr = librosa.load(str(audio_path), sr=22050, duration=3.0, mono=True)
         # mono=True handles stereo automatically; still guard for edge cases
         if y.ndim == 2:
             y = y.mean(axis=0)
