@@ -79,7 +79,8 @@ def rule_analyze(audio_path: str) -> ForensicsResult:
 
     emotion = EmotionResult(emotion=emotion_name, confidence=0.5,
                             all_scores={emotion_name: 0.5}, source="rule")
-    is_fake = anomaly > 50
+    # anomaly is capped at 50 by the two checks above; '> 50' was unreachable
+    is_fake = anomaly >= 50
 
     return ForensicsResult(
         is_deepfake=is_fake,
